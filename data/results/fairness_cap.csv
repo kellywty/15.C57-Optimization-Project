@@ -1,0 +1,4 @@
+heuristic,cap = its worst user wait,heuristic avg_flow,MILP avg_flow,MILP worst user wait,flow reduction
+FCFS,20.5,15.96,6.78,20.0,57.5%
+SJF,24.0,7.27,6.76,22.0,7.0%
+EDF,21.0,7.33,6.77,21.0,7.6%

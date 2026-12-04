@@ -1,0 +1,9 @@
+# Large trace data: regenerate by running data.ipynb (downloads automatically)
+data/raw/
+data/interim/
+data/processed/
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+.DS_Store
+gurobi.lic
