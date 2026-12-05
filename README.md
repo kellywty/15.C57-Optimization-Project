@@ -24,3 +24,11 @@ on jobs from the Alibaba PAI GPU trace ([cluster-trace-gpu-v2020](https://github
 3. Run `data.ipynb` once (downloads the trace; raw and processed data are not committed), then `main.ipynb`
    (about 25 minutes, mostly the fairness sweep and the 1-minute-slot runs).
 4. Tests: `python -m pytest tests`
+
+## Adaptive scheduling
+
+Run `python -m src.compare_adaptive` from the repository root to replay the 12 committed P100 instances and write `data/results/adaptive.csv`. Section 8 of `main.ipynb` displays the table.
+
+At each arrival or completion, the dispatcher sees only the released queue, the remaining durations of running jobs, and the fixed GPU capacity. It solves the base flow-time MILP, commits current starts, and reconsiders waiting jobs at the next event. Each job's duration and GPU demand are known at submission. Each queue solve uses one Gurobi thread and requires an optimal solution. Equal-cost plans can dispatch different jobs and may perform differently on later arrivals.
+
+The comparison reruns SJF and uses the saved offline optima from `data/results/milp.csv`. All three methods use the same jobs and capacity. The 12 instances share one trace window.
