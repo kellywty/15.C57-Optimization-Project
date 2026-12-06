@@ -186,7 +186,7 @@ The mean frontier goes from λ = 0 (avg flow 6.49, worst user 19.7 slots) to λ 
 - `src/robustness.py`: Task 1. `python -m src.robustness run [--window T0]`, then `python -m src.robustness summarize`; `python -m src.robustness backfill` writes `backfill_robustness.csv` from `robustness_raw.csv`. Checkpoints go to `data/interim/robustness/`, which is gitignored.
 - `src/backfill.py`: Task 3. FCFS_BF, the EDF(κ = 0) check, and `fcfs_backfill.csv`.
 - `src/compare_adaptive_tiebreak.py`: Task 2.
-- `src/fairness_seeds.py`: λ sweep over seeds for figure (d).
+- `src/fairness_seeds.py`: on the same five samples, `python -m src.fairness_seeds sweep` (λ sweep, figure (d)) and `python -m src.fairness_seeds cap` (cap comparison, `fairness_cap_seeds.csv`).
 - `src/figures.py`: all four figures (`python -m src.figures [gantt|gain|arrivals|frontier]`).
 - `tests/test_extensions.py`: 5 tests (backfill, eps bound, tie-break determinism).
 
@@ -198,6 +198,7 @@ The mean frontier goes from λ = 0 (avg flow 6.49, worst user 19.7 slots) to λ 
 - `data/results/adaptive_tiebreak_check.csv`
 - `data/results/fcfs_backfill.csv`
 - `data/results/fairness_lambda_seeds.csv`
+- `data/results/fairness_cap_seeds.csv`
 - `data/results/EXTENSIONS_SUMMARY.md`
 
 **New figures**
@@ -209,3 +210,20 @@ The mean frontier goes from λ = 0 (avg flow 6.49, worst user 19.7 slots) to λ 
 **Generated, gitignored, not committed:** `data/raw/`, `data/interim/` and `data/processed/`, from running `data.ipynb`'s code. The notebook file itself was not modified.
 
 No existing results file, instance CSV or notebook was modified.
+
+## 7. Cap comparison on the five fairness samples (`fairness_cap_seeds.csv`)
+
+Same five samples as the λ sweep: main window, n = 50, target ρ = 1.0, seeds 0–4. For each rule, the MILP minimizes total flow (λ = 0) with the worst-user average wait capped at that rule's own value on the same sample. All 20 solves are optimal (under 1.3 s each). This replaces the single-instance `fairness_cap.csv` (100-job instance) for the report, so that the report's fairness table and frontier use the same instances.
+
+**Means over the five samples, in minutes (slots × 5); reduction = mean of per-sample reductions, with the range in brackets**
+
+| Rule | Cap | Rule mean flow | Capped MILP mean flow | MILP worst-user wait | Flow reduction |
+|---|---|---|---|---|---|
+| FCFS | 105.0 | 78.1 | 32.6 | 85.4 | 58.4% [50.9, 64.4] |
+| FCFS_BF | 150.0 | 61.1 | 32.5 | 98.2 | 46.8% [38.8, 60.9] |
+| SJF | 128.0 | 35.3 | 32.5 | 98.1 | 7.7% [3.2, 12.8] |
+| EDF | 138.0 | 37.2 | 32.5 | 98.4 | 11.9% [3.6, 20.9] |
+
+**The cap binds in only 1 of 20 cases** (seed 4, FCFS cap). On these samples the efficiency-only MILP's worst-user wait is never higher than SJF's or EDF's (equal on 3 samples, lower on 2), so imposing their fairness level costs nothing. The table therefore shows that the efficiency-only MILP matches or beats SJF and EDF on both measures here, not that the cap is needed to reach their fairness.
+
+On the nine main-window instances with ρ ≥ 0.8, by contrast, the efficiency-only MILP leaves the worst user waiting longer than the fairest of FCFS / SJF / EDF on 5 of 9 (`fcfs_backfill.csv`). So whether the efficiency-only MILP is less fair than a rule depends on the instance; the λ penalty lowers worst-user wait in both sets.
