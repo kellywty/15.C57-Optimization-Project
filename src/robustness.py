@@ -18,6 +18,7 @@ FCFS_BF is reported separately (gain_vs_fcfs_bf_pct).
 Usage (from the repository root)
   python -m src.robustness run [--window T0 ...]   solve, checkpointing to data/interim/robustness/
   python -m src.robustness summarize               write data/results/robustness_raw.csv and _summary.csv
+  python -m src.robustness backfill                from robustness_raw.csv, write data/results/backfill_robustness.csv
 Running one process per window (each with THREADS Gurobi threads) parallelises the grid. Finished rows
 are skipped on a rerun.
 """
@@ -169,9 +170,51 @@ def summarize():
     return raw, summary
 
 
+def backfill_summary(raw=None):
+    """How much backfilling helps FCFS on the 270 instances, compared with SJF. Reads robustness_raw.csv
+    (no re-solving) and writes data/results/backfill_robustness.csv.
+
+    Per group (target load, window, all):
+      bf_vs_fcfs_pct_median/_mean  per-instance % cut in average flow, FCFS_BF vs strict FCFS
+      gap_closed_{BF,SJF}_pct      share of the FCFS-to-MILP gap a rule closes, from group-mean flows
+                                   (FCFS - rule) / (FCFS - MILP), matching the report's Table 3 means
+      gap_closed_{BF,SJF}_pct_median   the same ratio per instance, then the median
+    """
+    if raw is None:
+        raw = pd.read_csv(RESULTS / "robustness_raw.csv")
+    f, bf, sjf, milp = (raw[f"{m}_avg_flow"] for m in ("FCFS", BF, "SJF", "MILP"))
+    gap = (f - milp).where(f - milp > 0)            # NaN if FCFS is already optimal
+    raw = raw.assign(bf_vs_fcfs_pct=(1 - bf / f) * 100,
+                     gap_closed_bf_inst=(f - bf) / gap * 100,
+                     gap_closed_sjf_inst=(f - sjf) / gap * 100)
+
+    def group(df):
+        mf, mbf, msjf, mmilp = (df[f"{m}_avg_flow"].mean() for m in ("FCFS", BF, "SJF", "MILP"))
+        return pd.Series({
+            "n_reps": len(df),
+            "bf_vs_fcfs_pct_median": df.bf_vs_fcfs_pct.median(),
+            "bf_vs_fcfs_pct_mean": df.bf_vs_fcfs_pct.mean(),
+            "gap_closed_BF_pct": (mf - mbf) / (mf - mmilp) * 100,
+            "gap_closed_SJF_pct": (mf - msjf) / (mf - mmilp) * 100,
+            "gap_closed_BF_pct_median": df.gap_closed_bf_inst.median(),
+            "gap_closed_SJF_pct_median": df.gap_closed_sjf_inst.median(),
+        })
+
+    parts = [raw.groupby(by).apply(group, include_groups=False).reset_index().assign(grouping=name)
+             for name, by in (("rho", ["rho_target"]), ("window", ["window"]))]
+    parts.append(group(raw).to_frame().T.assign(grouping="all"))
+    out = pd.concat(parts, ignore_index=True)
+    out["n_reps"] = out.n_reps.astype(int)
+    front = ["grouping", "rho_target", "window", "n_reps"]
+    out = out[front + [c for c in out.columns if c not in front]]
+    out.to_csv(RESULTS / "backfill_robustness.csv", index=False, float_format="%.6g")
+    print(out.round(1).to_string(index=False))
+    return out
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["run", "summarize"])
+    ap.add_argument("cmd", choices=["run", "summarize", "backfill"])
     ap.add_argument("--window", type=int, nargs="*", default=WINDOWS)
     a = ap.parse_args()
-    run(a.window) if a.cmd == "run" else summarize()
+    {"run": lambda: run(a.window), "summarize": summarize, "backfill": backfill_summary}[a.cmd]()

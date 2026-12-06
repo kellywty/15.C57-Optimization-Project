@@ -130,7 +130,21 @@ FCFS_BF sorts the queue by release time (ties by index) and starts every job tha
 | P100_n100_rho1.0 | 15.96 | 14.54 | 7.27 | 7.33 | 6.76 | 53.5% | 7.0% |
 | P100_n100_rho1.2 | 22.35 | 21.24 | 8.72 | 9.78 | 8.32 | 60.8% | 4.6% |
 
-Backfilling helps FCFS only a little on these instances: a median of 4% (mean 7.5%). The exception is P100_n50_rho1.2, where it cuts FCFS's flow by 51%. FCFS's problem here is mostly ordering (long jobs ahead of short ones), not a blocked head of the queue.
+On these 12 main-window instances, backfilling helps FCFS only a little: a median of 4% (mean 7.5%). The exception is P100_n50_rho1.2, where it cuts FCFS's flow by 51%. These 12 understate backfilling, though: three are at ρ = 0.5, where there is almost no queue, and the main window is where backfilling helps least. Use the 270-instance numbers below for the report.
+
+**On the 270 robustness instances** (`backfill_robustness.csv`, from `python -m src.robustness backfill`; no re-solving), backfilling cuts FCFS's average flow by a median of **16.4%** (mean 22.3%). It still closes less than half of the FCFS-to-MILP gap, while SJF closes about 90%. Gap closed = (FCFS − rule) / (FCFS − MILP), computed from the mean flows, as in the report's Table 3.
+
+| Group | Instances | FCFS_BF vs FCFS (median) | Gap closed by FCFS_BF | Gap closed by SJF |
+|---|---|---|---|---|
+| ρ 0.8 | 90 | 11.6% | 35% | 84% |
+| ρ 1.0 | 90 | 16.9% | 42% | 89% |
+| ρ 1.2 | 90 | 23.0% | 50% | 92% |
+| window 4737600 | 90 | 18.6% | 57% | 77% |
+| window 4809600 | 90 | 26.7% | 52% | 95% |
+| window 5385600 (main) | 90 | 10.4% | 26% | 92% |
+| all | 270 | 16.4% | 44% | 90% |
+
+FCFS's main problem is still ordering (long jobs ahead of short ones), not just a blocked head of the queue.
 
 Backfilling does not improve fairness either. FCFS_BF's worst user waits about as long as FCFS's or longer, for example 39.0 vs 31.5 slots on P100_n100_rho1.2. The CSV also has `max_user_wait` and `jain` for every method.
 
@@ -169,7 +183,7 @@ The mean frontier goes from λ = 0 (avg flow 6.49, worst user 19.7 slots) to λ 
 - `src/adaptive.py`: `adaptive_schedule` and `_dispatch` gain `tiebreak` and `grb_params`.
 
 **New code**
-- `src/robustness.py`: Task 1. `python -m src.robustness run [--window T0]`, then `python -m src.robustness summarize`. Checkpoints go to `data/interim/robustness/`, which is gitignored.
+- `src/robustness.py`: Task 1. `python -m src.robustness run [--window T0]`, then `python -m src.robustness summarize`; `python -m src.robustness backfill` writes `backfill_robustness.csv` from `robustness_raw.csv`. Checkpoints go to `data/interim/robustness/`, which is gitignored.
 - `src/backfill.py`: Task 3. FCFS_BF, the EDF(κ = 0) check, and `fcfs_backfill.csv`.
 - `src/compare_adaptive_tiebreak.py`: Task 2.
 - `src/fairness_seeds.py`: λ sweep over seeds for figure (d).
@@ -179,6 +193,7 @@ The mean frontier goes from λ = 0 (avg flow 6.49, worst user 19.7 slots) to λ 
 **New results**
 - `data/results/robustness_raw.csv`
 - `data/results/robustness_summary.csv`
+- `data/results/backfill_robustness.csv`
 - `data/results/adaptive_tiebreak.csv`
 - `data/results/adaptive_tiebreak_check.csv`
 - `data/results/fcfs_backfill.csv`
